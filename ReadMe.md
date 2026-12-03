@@ -28,15 +28,19 @@ Crack times are modeled against **MD5** — the fastest, most widely deployed (a
 
 ### Prerequisites
 
-- Python 3.7+
-- pip (flask, getpass, dotenv) 
+- Python 3.9+
 
 ### Installation
 
-1. **Clone the repository:**
 ```zsh
 git clone https://github.com/red0-x/Crackable.git
 cd Crackable
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then set SECRET_KEY (see the comment in the file)
+python3 Crackable.py   # http://127.0.0.1:5000
 ```
-2. **Create .env with SECRET_KEY**
-3. - I left an .env.example; honestly just rename it to .env if you're running this locally. 
+
+Set `FLASK_DEBUG=1` to turn on the Werkzeug debugger. It runs arbitrary code for anyone who can reach it, so use it for local development only.
+
+Tests: `python3 -m unittest` (standard library only).
