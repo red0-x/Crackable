@@ -1,5 +1,19 @@
+import math
 import re
-import random
+import secrets
+
+MAX_LENGTH = 128
+
+
+def _positive_int(raw, message):
+    """Parse a form value as an int >= 1, or raise ValueError(message)."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(message) from None
+    if value < 1:
+        raise ValueError(message)
+    return value
 
 
 class utility:
@@ -9,7 +23,7 @@ class utility:
 
     def cracktime(self, crackpassword, hps):
         entropy = 0
-        crack_speed = int(hps)
+        crack_speed = _positive_int(hps, "The hash rate must be a whole number above zero.")
 
         policies = {
             'Uppercase characters': 0,
@@ -25,7 +39,9 @@ class utility:
             'Numbers': 10,
         }
 
-        password = str(crackpassword)
+        password = crackpassword or ""
+        if not password.strip():
+            raise ValueError("Enter a password to check.")
         pass_len = len(password)
 
         for char in password:
@@ -43,7 +59,11 @@ class utility:
                 entropy += entropies[policy]
 
         time_ = "seconds"
-        cracked = (entropy ** pass_len) / crack_speed
+        # Log space: entropy ** pass_len is too big for a float on long passwords.
+        try:
+            cracked = 2.0 ** (pass_len * math.log2(entropy) - math.log2(crack_speed))
+        except OverflowError:
+            cracked = math.inf
 
         if cracked > 60:
             cracked /= 60
@@ -65,24 +85,28 @@ class utility:
             time_ = "millennia"
 
         crackfastt = time_ in ("seconds", "minutes", "hours", "days")
-        return f"{int(cracked)} {time_} {crackfastt}"
+        shown = "∞" if math.isinf(cracked) else str(int(cracked))
+        return f"{shown} {time_} {crackfastt}"
 
     @staticmethod
     def GeneratePassword(length, lchars, uchars, nums, symbols):
-        uuchars = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        llchars = list("abcdefghijklmnopqrstuvwxyz")
-        nnums = list("1234567890")
-        ssymbols = list("!@$#?&")
+        """CSPRNG-backed (secrets): at least one character from every selected set."""
+        sets = [chars for chars, on in (
+            ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", uchars),
+            ("abcdefghijklmnopqrstuvwxyz", lchars),
+            ("1234567890", nums),
+            ("!@$#?&", symbols),
+        ) if on]
+        if not sets:
+            raise ValueError("Pick at least one character set.")
+        length = _positive_int(length, f"Length must be a whole number from 1 to {MAX_LENGTH}.")
+        if length > MAX_LENGTH:
+            raise ValueError(f"Length must be a whole number from 1 to {MAX_LENGTH}.")
+        if length < len(sets):
+            raise ValueError(f"Length must be at least {len(sets)} to include every selected set.")
 
-        total = []
-
-        if uchars:
-            total.extend(uuchars)
-        if lchars:
-            total.extend(llchars)
-        if nums:
-            total.extend(nnums)
-        if symbols:
-            total.extend(ssymbols)
-
-        return ''.join(random.choices(total, k=length))
+        pool = "".join(sets)
+        chars = [secrets.choice(chars) for chars in sets]
+        chars += [secrets.choice(pool) for _ in range(length - len(sets))]
+        secrets.SystemRandom().shuffle(chars)
+        return "".join(chars)
